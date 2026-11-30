@@ -115,7 +115,7 @@ test("every extra has a package or script, and a known group", () => {
   for (const e of extras) {
     assert.ok(e.script || e.apk || e.apt || e.brew, e.name);
     assert.ok(e.url.startsWith("https://"), e.name);
-    assert.ok(["Shell", "Files", "Search", "System", "Git", "Help", "Fun"].includes(e.group), e.name);
+    assert.ok(["Shell", "Files", "Search", "System", "Git", "Help", "Models", "Fun"].includes(e.group), e.name);
   }
 });
 

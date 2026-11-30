@@ -114,7 +114,7 @@ const onStatus = text => { status.textContent = text; };
 // Shells. The images keep ash (Browser VM) or bash (Docker) as the login shell. The first login shell of a
 // session reports itself (OSC 7777 "ready;<name>", see image/shell/profile.sh), and the page then starts
 // the shell picked here. Ctrl+U first clears anything half-typed on the line.
-const SHELLS = ["default", "bash", "zsh", "fish"];
+const SHELLS = ["default", "bash", "zsh", "fish", "nu"];
 let shellChoice = SHELLS.includes(store.get("shell")) ? store.get("shell") : "default";
 let currentShell = null;
 const wantedShell = () => (shellChoice === "default" ? (mode === "vm" ? "sh" : "bash") : shellChoice);

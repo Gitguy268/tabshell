@@ -68,19 +68,19 @@ Then open <http://localhost:8686/>. The browser VM works right away; for Docker 
 | Linux | Alpine 3.24, 32-bit (i686) | Ubuntu 26.04, 64-bit |
 | Runs in | your browser, with [v86](https://github.com/copy/v86) (an x86 emulator compiled to WebAssembly) | a Docker container on your computer |
 | Needs | any modern browser | Docker Desktop or [container](https://github.com/apple/container), and `start.command` |
-| Shells | ash (default), bash, zsh, fish with [oh-my-fish](https://github.com/oh-my-fish/oh-my-fish) | bash (default), zsh, fish with oh-my-fish |
+| Shells | ash (default), bash, zsh, fish with [oh-my-fish](https://github.com/oh-my-fish/oh-my-fish), [nushell](https://github.com/nushell/nushell) | bash (default), zsh, fish with oh-my-fish, nushell |
 | Install packages | `apk add python3` | `sudo apt install python3`, Homebrew |
 | Preinstalled | Node.js, npm, git, [snek](https://github.com/taniarascia/snek), podman, fzf, zoxide, eza, `spf`\*, `container`\* | git, curl, build tools, podman, fzf, zoxide, eza, `spf`\*, `opencode`\*, `container`\* |
 | Kept until Reset | yes, saved in your browser (IndexedDB) | yes, the container stays until Reset |
 
 \* Built from the [superfile](https://github.com/yorukot/superfile), [opencode](https://github.com/anomalyco/opencode) and [container](https://github.com/apple/container) forks when they're checked out next to TabShell (`../superfile`, `../opencode`, `../container`); `scripts/build-tools.sh` skips any that are missing. `container` on Linux is the fork's podman front-end (`docs/linux.md` in the container fork): `container run --rm alpine echo hi`, `container ls -a`, `container here alpine sh`.
 
-Both modes share one terminal: [xterm.js](https://github.com/xtermjs/xterm.js) drawing on the GPU through its WebGL renderer, with resize, colours, mouse and full-screen programs. The header's theme menu switches the terminal and page between Default, Light, Nujabes and Ye: Graduation, or follows your system's light or dark setting, and remembers your choice. Every theme has a full 16-colour palette that the tests check for readable contrast. The two named themes also show a line of text in the header; with Ye: Graduation, click it for another. They are unofficial tributes; see [NOTICE](NOTICE).
+Both modes share one terminal: [xterm.js](https://github.com/xtermjs/xterm.js) drawing on the GPU through its WebGL renderer, with resize, colours, mouse and full-screen programs. The header's theme menu switches the terminal and page between Default, Light, Nujabes, Ye: Graduation and eleven schemes from [Gogh](https://github.com/Gogh-Co/Gogh) (Dracula, Nord, Gruvbox and others), or follows your system's light or dark setting, and remembers your choice. Every theme has a full 16-colour palette that the tests check for readable contrast. The two named themes also show a line of text in the header; with Ye: Graduation, click it for another. They are unofficial tributes; see [NOTICE](NOTICE).
 
 - **Ask** (or `Ctrl+Shift+Space`) turns plain English or a mistyped command into a command you confirm. See [below](#ask-commands-in-plain-english).
 - **Extras** lists tools from [terminals-are-sexy](https://github.com/k4m4/terminals-are-sexy) with an Install button each. The `extras` command prints the same list.
 - **Cheatsheet** shows line editing, history and file basics. The `cheat` command prints it in the terminal.
-- **Shell** picks bash, zsh or fish, and remembers it. zsh comes with suggestions as you type and syntax colours; fish comes with oh-my-fish (`omf help`).
+- **Shell** picks bash, zsh, fish or nu, and remembers it. zsh comes with suggestions as you type and syntax colours; fish comes with oh-my-fish (`omf help`).
 - **Reset** throws the machine away and starts a fresh one: files, packages, history and the screen.
 - **Clear** only clears the screen.
 - **Network** sets the relay the Browser VM uses to reach the internet.
@@ -91,13 +91,15 @@ Both modes share one terminal: [xterm.js](https://github.com/xtermjs/xterm.js) d
 
 Type what you want (`install python`, `find files bigger than 100MB`) or a command you got wrong (`gti stauts`). TabShell shows one command in an editable box, with a red warning for risky parts such as `sudo`, `rm -rf` or a script piped from the internet. **Enter** runs it, **Esc** cancels. Nothing runs on its own.
 
-In bash, zsh and fish, a command the shell can't find opens the same box with a fix. ash, the Browser VM's default shell, has no hook for this; switch to one of the others in the Shell menu. You can turn this off under **Options**.
+In bash, zsh, fish and nu, a command the shell can't find opens the same box with a fix. ash, the Browser VM's default shell, has no hook for this; switch to one of the others in the Shell menu. You can turn this off under **Options**.
 
 Answers come from three places, in this order:
 
 1. **Recipes** for things a small model gets wrong: `install brew` (the official installer in Docker mode; in the Browser VM, a note that Homebrew needs 64-bit Linux), oh-my-fish, oh-my-zsh, `update everything`, switching shells, and every tool in Extras, with the right package name for apk or apt.
 2. **Typo fixes** for command names and the subcommands of git, apt, apk, brew, npm, docker and pip.
 3. **A small language model** running in your browser with [wllama](https://github.com/ngxson/wllama). It downloads the first time it's needed, after you click **Download and ask**, and stays in the browser's cache. Your words never leave the page.
+
+   When TabShell runs from its own server (`start.command`), **Options › Engine** can send the question to a local engine on this computer instead: [omni.cpp](https://github.com/Gitguy268/omni.cpp)'s `omni serve`, [shimmy](https://github.com/Michael-A-Kuykendall/shimmy), or the omni, shimmy and Python engines of [LvW-harness](https://github.com/Gitguy268/LvW-harness) and [USB LLMS](https://github.com/Gitguy268/usb-llms). Give its port (`omni serve` uses 8080). The server only ever forwards to `127.0.0.1`, and only for TabShell's own page. Extras › Models installs omni, shimmy and faster-whisper inside Docker mode.
 
 <details>
 <summary><b>Which model, and how it was picked</b></summary>

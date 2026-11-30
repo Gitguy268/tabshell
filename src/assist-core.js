@@ -48,7 +48,7 @@ export function nearest(word, vocab) {
 // ---------- recipes: exact answers for common requests ----------
 
 const FILLER = /^(please|pls|can you|could you|how do i|how to|i want to|i'd like to|help me|let's|lets)\s+/;
-const VOCAB = ["install", "update", "upgrade", "everything", "system", "packages", "switch", "change", "use", "start", "open", "shell", "homebrew", "brew", "oh", "my", "fish", "zsh", "bash", "fisher", "omf", "the", "to", "a", "get", "add", "setup", "set", "up"];
+const VOCAB = ["install", "update", "upgrade", "everything", "system", "packages", "switch", "change", "use", "start", "open", "shell", "homebrew", "brew", "oh", "my", "fish", "zsh", "bash", "nu", "nushell", "fisher", "omf", "the", "to", "a", "get", "add", "setup", "set", "up"];
 
 /** Lower case, filler words dropped, and each word snapped to the recipe vocabulary when it's a near miss. */
 export function normalize(text) {
@@ -79,7 +79,7 @@ export function recipe(text, sys) {
   }
   if (what && /^(oh my zsh|oh-my-zsh|ohmyzsh)$/.test(what)) return { cmd: extras.find(e => e.name === "oh-my-zsh").script, note: "The oh-my-zsh installer. It needs zsh, git and curl." };
   if (what && /^fisher$/.test(what)) return { cmd: extras.find(e => e.name === "Fisher").script, note: "Installs Fisher inside fish." };
-  if (what && /^(zsh|fish|bash)$/.test(what) && sys.id !== "macos") return { cmd: `exec ${what} -l`, note: `${what} is already installed. This starts it now; the Shell menu makes it the default.` };
+  if (what && /^(zsh|fish|bash|nu)$/.test(what) && sys.id !== "macos") return { cmd: `exec ${what} -l`, note: `${what} is already installed. This starts it now; the Shell menu makes it the default.` };
   if (what && /^[\w.+-]+$/.test(what)) {
     const e = extraByWord(what);
     if (e) {
@@ -94,8 +94,8 @@ export function recipe(text, sys) {
     if (sys.manager === "apt") return { cmd: "sudo apt update && sudo apt upgrade -y" };
     return { cmd: "brew update && brew upgrade" };
   }
-  const sw = s.match(/^(?:switch|change|use|start|open)(?:\s+(?:to|the|a))*\s+(zsh|fish|bash)(?:\s+shell)?$/);
-  if (sw) return { cmd: `exec ${sw[1]} -l` };
+  const sw = s.match(/^(?:switch|change|use|start|open)(?:\s+(?:to|the|a))*\s+(zsh|fish|bash|nu|nushell)(?:\s+shell)?$/);
+  if (sw) return { cmd: `exec ${sw[1] === "nushell" ? "nu" : sw[1]} -l` };
   return null;
 }
 
