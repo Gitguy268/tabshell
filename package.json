@@ -20,7 +20,7 @@
     "v86": "0.5.473"
   },
   "devDependencies": {
-    "vite": "8.3.8"
+    "vite": "8.4.0"
   },
   "private": true
 }
