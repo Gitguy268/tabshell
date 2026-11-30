@@ -94,6 +94,47 @@ async function status() {
   return { docker: true, runtime, image, container: await inspect() !== null };
 }
 
+/** The request body as JSON, at most 64 KB. */
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const parts = [];
+    req.on("data", c => { size += c.length; if (size > 65536) { reject(new Error("request too large")); req.destroy(); } else parts.push(c); });
+    req.on("end", () => { try { resolve(JSON.parse(Buffer.concat(parts).toString() || "{}")); } catch { reject(new Error("bad JSON")); } });
+    req.on("error", reject);
+  });
+}
+
+/**
+ * The Ask panel's "Local engine": forwards a short chat to an OpenAI-style server on this computer
+ * (omni serve, shimmy, LvW's or usb-llms' engines, llama-server). Only 127.0.0.1, only the port the
+ * page names, so this can't reach anything else.
+ */
+export async function complete({ port, messages, max_tokens = 80, temperature = 0 }) {
+  port = Number(port);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("the engine port must be a number from 1024 to 65535");
+  if (!Array.isArray(messages) || !messages.length) throw new Error("no messages");
+  const base = `http://127.0.0.1:${port}/v1`;
+  // shimmy and llama-server want a model name; omni and the Python engine take any.
+  let model = "local";
+  try {
+    const list = await (await fetch(`${base}/models`, { signal: AbortSignal.timeout(5000) })).json();
+    // omni serve lists every file in its folder and says which one is loaded.
+    model = list?.loaded?.path ? String(list.loaded.path).split("/").pop() : (list?.data?.[0]?.id ?? model);
+  } catch {
+    throw new Error(`nothing answers on 127.0.0.1:${port}. Start omni serve, shimmy or another engine there first`);
+  }
+  const res = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model, messages: messages.slice(-8).map(m => ({ role: String(m.role), content: String(m.content) })), max_tokens: Math.min(Number(max_tokens) || 80, 512), temperature: Number(temperature) || 0, stream: false }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out?.error?.message ?? `the engine answered ${res.status}`);
+  return { content: out?.choices?.[0]?.message?.content ?? "", model };
+}
+
 const json = (res, code, body) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(body)); };
 
 export const server = createServer(async (req, res) => {
@@ -108,6 +149,7 @@ export const server = createServer(async (req, res) => {
       // ttyd also wants the token in its first message. No CORS headers, so only our own page can read it.
       if (url.pathname === "/api/token" && req.method === "GET") return json(res, 200, { token: Buffer.from(`dev:${(await ensure()).token}`).toString("base64"), runtime });
       if (url.pathname === "/api/reset" && req.method === "POST") { await reset(); return json(res, 200, { ok: true }); }
+      if (url.pathname === "/api/complete" && req.method === "POST") return json(res, 200, await complete(await readBody(req)));
       return json(res, 404, { error: "not found" });
     }
     if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method" });

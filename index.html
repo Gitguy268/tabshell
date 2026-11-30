@@ -40,6 +40,7 @@
         <option value="bash">bash</option>
         <option value="zsh">zsh</option>
         <option value="fish">fish</option>
+        <option value="nu">nu (nushell)</option>
       </select>
       <select id="theme" aria-label="Theme"></select>
       <button type="button" id="settings-btn" aria-expanded="false" aria-controls="settings">Network</button>
@@ -79,9 +80,16 @@
     <details>
       <summary>Options</summary>
       <div class="ask-options">
+        <label for="ask-engine">Engine</label>
+        <select id="ask-engine">
+          <option value="wllama">In this tab (wllama)</option>
+          <option value="local">Local engine on this computer (omni, shimmy, Python…)</option>
+        </select>
+        <label for="ask-port" id="ask-port-label" hidden>Port</label>
+        <input id="ask-port" type="number" min="1024" max="65535" inputmode="numeric" hidden title="omni serve uses 8080; LvW-harness: omni 7886, shimmy 7887, Python 7888">
         <label for="ask-model">Model</label>
         <select id="ask-model"></select>
-        <label><input type="checkbox" id="ask-hook"> Offer a fix when the shell can't find a command (bash, zsh, fish)</label>
+        <label><input type="checkbox" id="ask-hook"> Offer a fix when the shell can't find a command (bash, zsh, fish, nu)</label>
       </div>
     </details>
   </form>

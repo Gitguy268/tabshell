@@ -9,10 +9,18 @@ RUN apt-get update \
     zsh fish zsh-autosuggestions zsh-syntax-highlighting fzf zoxide eza \
  && rm -rf /var/lib/apt/lists/*
 
+# nushell isn't packaged for Ubuntu: its own release build, pinned by sha256 (0.104.1, the version Alpine ships).
+ARG TARGETARCH
+RUN case "$TARGETARCH" in arm64) a=aarch64; s=5c59225c5ef2d48b88a85f3a8767b9d9da1e820e324561a8cd42074798851ac2;; *) a=x86_64; s=1774c84f0ffd1d5f10e879921a762b01300a16b32f4f684a398ddcb191358c4c;; esac \
+ && curl -fsSL -o /tmp/nu.tgz "https://github.com/nushell/nushell/releases/download/0.104.1/nu-0.104.1-$a-unknown-linux-gnu.tar.gz" \
+ && echo "$s  /tmp/nu.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/nu.tgz -C /tmp && cp /tmp/nu-0.104.1-$a-unknown-linux-gnu/nu /usr/local/bin/nu && rm -rf /tmp/nu.tgz /tmp/nu-0.104.1-* \
+ && echo /usr/local/bin/nu >> /etc/shells
+
 # Homebrew refuses to run as root, so the shell runs as "dev" with passwordless sudo.
 RUN userdel -r ubuntu 2>/dev/null; useradd -m -s /bin/bash -u 1000 dev \
  && echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev \
- && printf '\nWelcome to TabShell (Ubuntu 26.04 in Docker).\n  sudo apt install python3\n  zsh, fish  other shells (oh-my-fish is in fish)\n  cheat      shortcuts and basics\n  extras     more tools to install\n  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"\n  spf\n  opencode\n  container run --rm alpine echo hi\n\n' > /etc/motd \
+ && printf '\nWelcome to TabShell (Ubuntu 26.04 in Docker).\n  sudo apt install python3\n  zsh, fish, nu  other shells (oh-my-fish is in fish)\n  cheat      shortcuts and basics\n  extras     more tools to install\n  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"\n  spf\n  opencode\n  container run --rm alpine echo hi\n\n' > /etc/motd \
  && echo 'cat /etc/motd' >> /home/dev/.bashrc
 
 # Shell setup shared with the Browser VM image: zsh and fish config, the command-not-found hooks that let the page
@@ -23,6 +31,7 @@ RUN cp /etc/tabshell/profile.sh /etc/profile.d/zz-tabshell-ready.sh \
  && echo '. /etc/tabshell/hook.sh' >> /etc/bash.bashrc \
  && echo '. /etc/tabshell/zshrc.zsh' >> /etc/zsh/zshrc \
  && mkdir -p /etc/fish/conf.d && cp /etc/tabshell/tabshell.fish /etc/fish/conf.d/ \
+ && mkdir -p /usr/share/nushell/vendor/autoload && cp /etc/tabshell/tabshell.nu /usr/share/nushell/vendor/autoload/ \
  && echo '# Settings for zsh live in /etc/tabshell/zshrc.zsh.' > /home/dev/.zshrc && chown dev:dev /home/dev/.zshrc
 
 # Podman behind the `container` command. Rootless podman can't mount /proc in an apple/container VM, so `container`

@@ -54,3 +54,32 @@ test("reads token and address from container inspect", () => {
   assert.deepEqual(parseContainerInspect(out), { running: true, token: "abc", host: "192.168.64.5", port: 7681 });
   assert.equal(parseContainerInspect("[]"), null);
 });
+
+test("local engine: refuses other origins and bad ports, forwards to 127.0.0.1", async () => {
+  const { complete } = await import("../server.mjs");
+  assert.equal((await call("/api/complete", { method: "POST", headers: { origin: "http://evil.example" } })).status, 403);
+  await assert.rejects(complete({ port: 22, messages: [{ role: "user", content: "hi" }] }), /port/);
+  await assert.rejects(complete({ port: "8080; rm", messages: [{ role: "user", content: "hi" }] }), /port/);
+  // A fake engine that names its model like shimmy does.
+  const { createServer } = await import("node:http");
+  let seen;
+  const fake = createServer((req, res) => {
+    let body = "";
+    req.on("data", d => body += d).on("end", () => {
+      res.setHeader("content-type", "application/json");
+      if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [{ id: "qwen3" }] }));
+      seen = JSON.parse(body);
+      res.end(JSON.stringify({ choices: [{ message: { content: "CMD: ls -la" } }] }));
+    });
+  });
+  await new Promise(r => fake.listen(18687, "127.0.0.1", r));
+  try {
+    const out = await complete({ port: 18687, messages: [{ role: "user", content: "list files" }] });
+    assert.deepEqual(out, { content: "CMD: ls -la", model: "qwen3" });
+    assert.equal(seen.model, "qwen3");
+    assert.equal(seen.max_tokens, 80);
+  } finally {
+    fake.close();
+  }
+  await assert.rejects(complete({ port: 18688, messages: [{ role: "user", content: "hi" }] }), /nothing answers/);
+});

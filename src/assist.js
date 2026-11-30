@@ -1,5 +1,6 @@
 // The Ask panel: plain English or a mistyped command in, one confirmed command out.
-// Recipes and typo fixes answer at once; anything else goes to a small GGUF model run in the page by wllama.
+// Recipes and typo fixes answer at once; anything else goes to a small GGUF model run in the page by wllama,
+// or, when TabShell runs from its own server, to an engine on this computer (omni.cpp, shimmy, Python…).
 // The model downloads only when asked, once, and stays in the browser's cache. Nothing runs without a click or Enter.
 import { systems, quickAnswer, messages, parseReply, dangers } from "./assist-core.js";
 
@@ -25,6 +26,25 @@ export function createAssist({ store, run, context, focusTerminal, refit }) {
   const runRow = $("#ask-run"), cmdBox = $("#ask-cmd"), warn = $("#ask-warn");
   const offer = $("#ask-download"), offerText = $("#ask-download-text"), progress = $("#ask-progress");
   const modelSelect = $("#ask-model"), hookBox = $("#ask-hook");
+  const engineSelect = $("#ask-engine"), portInput = $("#ask-port"), portLabel = $("#ask-port-label");
+  // "local" needs server.mjs; on GitHub Pages there is none, so only the in-tab engine is offered.
+  let engineChoice = store.get("assist-engine") === "local" ? "local" : "wllama";
+  portInput.value = store.get("assist-port") || "8080";
+  const showEngine = () => {
+    engineSelect.value = engineChoice;
+    portInput.hidden = portLabel.hidden = engineChoice !== "local";
+    modelSelect.disabled = engineChoice === "local";
+  };
+  fetch("api/status").then(r => r.ok, () => false).then(ok => {
+    if (!ok) { engineSelect.querySelector('option[value="local"]').remove(); engineChoice = "wllama"; }
+    showEngine();
+  });
+  engineSelect.addEventListener("change", () => {
+    engineChoice = engineSelect.value;
+    store.set("assist-engine", engineChoice === "local" ? "local" : null);
+    showEngine();
+  });
+  portInput.addEventListener("change", () => store.set("assist-port", portInput.value === "8080" ? null : portInput.value));
 
   let modelId = MODELS.some(m => m.id === store.get("assist-model")) ? store.get("assist-model") : MODELS[0].id;
   let engine = null; // { wllama, id } once a model is loaded
@@ -156,12 +176,39 @@ export function createAssist({ store, run, context, focusTerminal, refit }) {
     }
   }
 
+  /** The local engine through server.mjs: the model is whatever the engine on that port runs. */
+  async function askLocal(text, opts) {
+    asking?.abort();
+    const controller = asking = new AbortController();
+    clearResult();
+    say("Asking the local engine…", "muted");
+    try {
+      const res = await fetch("api/complete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ port: portInput.value, messages: messages(text, sys(), { shell: context().shell }), max_tokens: 80, temperature: 0 }),
+        signal: controller.signal,
+      });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error || res.status);
+      const a = parseReply(out.content ?? "");
+      if (!a) return say("No suggestion for that. Try saying it another way.", "muted");
+      answer({ ...a, note: a.cmd ? `Suggested by ${out.model} on port ${portInput.value}. Check it before running.` : undefined }, opts);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      say("The local engine couldn't answer: " + (err?.message || err), "error");
+    } finally {
+      if (asking === controller) asking = null;
+    }
+  }
+
   /** Answers `text`: a recipe or typo fix at once, otherwise the model (after a download offer the first time). */
   async function suggest(text, opts = {}) {
     text = text.trim();
     if (!text) return;
     const quick = quickAnswer(text, sys());
     if (quick) return answer(quick, opts);
+    if (engineChoice === "local") return askLocal(text, opts);
     if (engine?.id === modelId || loading || (await cached())) return askModel(text, opts);
     offerDownload(text);
   }
