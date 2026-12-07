@@ -107,27 +107,38 @@ function readBody(req) {
 
 /**
  * The Ask panel's "Local engine": forwards a short chat to an OpenAI-style server on this computer
- * (omni serve, shimmy, LvW's or usb-llms' engines, llama-server). Only 127.0.0.1, only the port the
- * page names, so this can't reach anything else.
+ * (omni serve, shimmy, colibri, mistral.rs, Strata, exo, ktransformers, LvW's or usb-llms' engines,
+ * llama-server). Only 127.0.0.1, only the port the page names, so this can't reach anything else.
  */
-export async function complete({ port, messages, max_tokens = 80, temperature = 0 }) {
+export async function complete({ port, model: want = "", messages, max_tokens = 80, temperature = 0 }) {
   port = Number(port);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("the engine port must be a number from 1024 to 65535");
   if (!Array.isArray(messages) || !messages.length) throw new Error("no messages");
   const base = `http://127.0.0.1:${port}/v1`;
   // shimmy and llama-server want a model name; omni and the Python engine take any.
-  let model = "local";
+  let ids = [], loaded;
   try {
     const list = await (await fetch(`${base}/models`, { signal: AbortSignal.timeout(5000) })).json();
     // omni serve lists every file in its folder and says which one is loaded.
-    model = list?.loaded?.path ? String(list.loaded.path).split("/").pop() : (list?.data?.[0]?.id ?? model);
+    loaded = list?.loaded?.path ? String(list.loaded.path).split("/").pop() : undefined;
+    ids = Array.isArray(list?.data) ? list.data.map(d => String(d?.id)) : [];
   } catch {
     throw new Error(`nothing answers on 127.0.0.1:${port}. Start omni serve, shimmy or another engine there first`);
   }
+  want = String(want ?? "").trim();
+  if (want && !loaded && ids.length && !ids.includes(want)) throw new Error(`the engine on port ${port} has no model "${want}". It has: ${ids.join(", ")}`);
+  // Strata, exo and ktransformers can list several models of their own: then the page names one.
+  // mistral.rs lists the folder too, and calls the model it runs "default".
+  const model = want || loaded || (ids.length <= 1 ? ids[0] ?? "local" : ids.includes("default") ? "default" : "");
+  if (!model) throw new Error(`the engine on port ${port} has several models (${ids.join(", ")}): name one under Options › Engine model`);
   const res = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model, messages: messages.slice(-8).map(m => ({ role: String(m.role), content: String(m.content) })), max_tokens: Math.min(Number(max_tokens) || 80, 512), temperature: Number(temperature) || 0, stream: false }),
+    body: JSON.stringify({
+      model, messages: messages.slice(-8).map(m => ({ role: String(m.role), content: String(m.content) })), max_tokens: Math.min(Number(max_tokens) || 80, 512), temperature: Number(temperature) || 0, stream: false,
+      // mistral.rs runs a Qwen3-style model with thinking on unless asked, which spends the 80 tokens.
+      ...(model === "default" ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+    }),
     signal: AbortSignal.timeout(120_000),
   });
   const out = await res.json().catch(() => ({}));

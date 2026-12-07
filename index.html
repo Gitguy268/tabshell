@@ -83,10 +83,25 @@
         <label for="ask-engine">Engine</label>
         <select id="ask-engine">
           <option value="wllama">In this tab (wllama)</option>
-          <option value="local">Local engine on this computer (omni, shimmy, Python…)</option>
+          <option value="local">Local engine on this computer (omni, shimmy, colibri, mistral.rs, Strata, exo…)</option>
         </select>
         <label for="ask-port" id="ask-port-label" hidden>Port</label>
-        <input id="ask-port" type="number" min="1024" max="65535" inputmode="numeric" hidden title="omni serve uses 8080; LvW-harness: omni 7886, shimmy 7887, Python 7888">
+        <input id="ask-port" type="number" min="1024" max="65535" inputmode="numeric" list="ask-ports" hidden title="omni serve and Strata use 8080; LvW-harness: omni 7886, shimmy 7887, Python 7888, colibri 7891, mistral.rs 7892, Strata 7893; exo 52415">
+        <datalist id="ask-ports">
+          <option value="8080">omni serve, or Strata</option>
+          <option value="7886">LvW-harness: omni</option>
+          <option value="7887">LvW-harness: shimmy</option>
+          <option value="7888">LvW-harness: Python</option>
+          <option value="7891">LvW-harness: colibri</option>
+          <option value="7892">LvW-harness: mistral.rs</option>
+          <option value="7893">LvW-harness: Strata</option>
+          <option value="11444">USB LLMS: colibri</option>
+          <option value="11445">USB LLMS: mistral.rs</option>
+          <option value="52415">exo</option>
+          <option value="30000">ktransformers</option>
+        </datalist>
+        <label for="ask-engine-model" id="ask-engine-model-label" hidden>Engine model</label>
+        <input id="ask-engine-model" type="text" autocomplete="off" spellcheck="false" hidden placeholder="only if the engine has several">
         <label for="ask-model">Model</label>
         <select id="ask-model"></select>
         <label><input type="checkbox" id="ask-hook"> Offer a fix when the shell can't find a command (bash, zsh, fish, nu)</label>
