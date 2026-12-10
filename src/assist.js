@@ -1,6 +1,7 @@
 // The Ask panel: plain English or a mistyped command in, one confirmed command out.
 // Recipes and typo fixes answer at once; anything else goes to a small GGUF model run in the page by wllama,
-// or, when TabShell runs from its own server, to an engine on this computer (omni.cpp, shimmy, Python…).
+// or, when TabShell runs from its own server, to an engine on this computer (omni.cpp, shimmy, colibri,
+// mistral.rs, Strata, exo, Python…).
 // The model downloads only when asked, once, and stays in the browser's cache. Nothing runs without a click or Enter.
 import { systems, quickAnswer, messages, parseReply, dangers } from "./assist-core.js";
 
@@ -27,12 +28,15 @@ export function createAssist({ store, run, context, focusTerminal, refit }) {
   const offer = $("#ask-download"), offerText = $("#ask-download-text"), progress = $("#ask-progress");
   const modelSelect = $("#ask-model"), hookBox = $("#ask-hook");
   const engineSelect = $("#ask-engine"), portInput = $("#ask-port"), portLabel = $("#ask-port-label");
+  const engineModel = $("#ask-engine-model"), engineModelLabel = $("#ask-engine-model-label");
+  engineModel.value = store.get("assist-engine-model") || "";
+  engineModel.addEventListener("change", () => store.set("assist-engine-model", engineModel.value.trim() || null));
   // "local" needs server.mjs; on GitHub Pages there is none, so only the in-tab engine is offered.
   let engineChoice = store.get("assist-engine") === "local" ? "local" : "wllama";
   portInput.value = store.get("assist-port") || "8080";
   const showEngine = () => {
     engineSelect.value = engineChoice;
-    portInput.hidden = portLabel.hidden = engineChoice !== "local";
+    portInput.hidden = portLabel.hidden = engineModel.hidden = engineModelLabel.hidden = engineChoice !== "local";
     modelSelect.disabled = engineChoice === "local";
   };
   fetch("api/status").then(r => r.ok, () => false).then(ok => {
@@ -186,7 +190,7 @@ export function createAssist({ store, run, context, focusTerminal, refit }) {
       const res = await fetch("api/complete", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ port: portInput.value, messages: messages(text, sys(), { shell: context().shell }), max_tokens: 80, temperature: 0 }),
+        body: JSON.stringify({ port: portInput.value, model: engineModel.value.trim(), messages: messages(text, sys(), { shell: context().shell }), max_tokens: 80, temperature: 0 }),
         signal: controller.signal,
       });
       const out = await res.json();

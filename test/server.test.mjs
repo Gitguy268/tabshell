@@ -83,3 +83,32 @@ test("local engine: refuses other origins and bad ports, forwards to 127.0.0.1",
   }
   await assert.rejects(complete({ port: 18688, messages: [{ role: "user", content: "hi" }] }), /nothing answers/);
 });
+
+test("local engine: picks a model when the engine lists several (Strata, exo, mistral.rs)", async () => {
+  const { complete } = await import("../server.mjs");
+  const { createServer } = await import("node:http");
+  let ids = ["qwen3.8-flash", "qwen3.8-pro"], seen;
+  const fake = createServer((req, res) => {
+    let body = "";
+    req.on("data", d => body += d).on("end", () => {
+      res.setHeader("content-type", "application/json");
+      if (req.url === "/v1/models") return res.end(JSON.stringify({ data: ids.map(id => ({ id })) }));
+      seen = JSON.parse(body);
+      res.end(JSON.stringify({ choices: [{ message: { content: "CMD: ls" } }] }));
+    });
+  });
+  await new Promise(r => fake.listen(18689, "127.0.0.1", r));
+  const msg = [{ role: "user", content: "hi" }];
+  try {
+    await assert.rejects(complete({ port: 18689, messages: msg }), /several models.*qwen3.8-flash/);
+    await assert.rejects(complete({ port: 18689, model: "llama", messages: msg }), /no model "llama"/);
+    assert.equal((await complete({ port: 18689, model: "qwen3.8-pro", messages: msg })).model, "qwen3.8-pro");
+    assert.equal(seen.chat_template_kwargs, undefined);
+    // mistral.rs lists the files next to its model too, and serves it as "default".
+    ids = ["default", "Qwen3-0.6B-Q8_0.gguf"];
+    assert.equal((await complete({ port: 18689, messages: msg })).model, "default");
+    assert.deepEqual(seen.chat_template_kwargs, { enable_thinking: false });
+  } finally {
+    fake.close();
+  }
+});

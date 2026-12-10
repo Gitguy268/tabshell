@@ -98,7 +98,10 @@ Installed in the images
 
 Installed only from Extras, when you confirm the command
 - powerlevel10k (MIT), omni.cpp (MIT, its release archive checked against SHA256SUMS.txt), shimmy
-  (Apache-2.0, checked against SHA256SUMS), faster-whisper (MIT, from PyPI into a venv).
+  (Apache-2.0, checked against SHA256SUMS), colibri 2.4.0 (Apache-2.0) and mistral.rs 0.9.5 (MIT)
+  (release archives checked against sha256 sums pinned in the install line), faster-whisper (MIT,
+  from PyPI into a venv). Strata (MIT), exo and ktransformers (Apache-2.0) are not installed by
+  TabShell; Ask only connects to them on 127.0.0.1.
 
 Lists used
 - Extras (src/extras.js, image/shell/extras): the choice of tools, their links and some
