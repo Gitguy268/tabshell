@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { choose, token } from "../src/nextcmd-core.js";
+import { choose, token, editPrefix } from "../src/nextcmd-core.js";
 const commands = readFileSync(new URL("../src/nextcmd.txt", import.meta.url), "utf8").trim().split("\n");
 test("NextCmd only completes from the reviewed list", () => {
   assert.equal(token(""), 3525);
@@ -15,4 +15,14 @@ test("NextCmd only completes from the reviewed list", () => {
     assert.doesNotMatch(suggestion, /[;&|$<>\n]|^(rm |dd |mkfs|sudo |chmod |git push|curl )/);
   }
   assert.equal(choose(commands, scores, "git stat"), "us");
+});
+
+test("ash cursor reports preserve the current prefix, navigation cancels it", () => {
+  let prefix = "";
+  for (const data of ["\x1b[39;18R", "g", "i", "x", "\x7f", "t", "\x1b[1;7R"]) {
+    prefix = editPrefix(prefix, data);
+  }
+  assert.equal(prefix, "git");
+  assert.equal(editPrefix(prefix, "\x1b[D"), null);
+  assert.equal(editPrefix(prefix, "\r"), null);
 });

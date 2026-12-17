@@ -16,3 +16,10 @@ export function token(text) {
   for (const b of new TextEncoder().encode(text)) h = Math.imul(h ^ b, 16777619);
   return 1024 + (h >>> 0) % 7168;
 }
+
+export function editPrefix(prefix, data) {
+  // BusyBox ash queries the cursor at each prompt. xterm sends its reply through onData.
+  if (/^\x1b\[\d+;\d+R$/.test(data)) return prefix;
+  if (data === "\x7f") return prefix.slice(0, -1);
+  return /^[ -~]$/.test(data) && prefix.length < 256 ? prefix + data : null;
+}

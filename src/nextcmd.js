@@ -1,5 +1,5 @@
 import commandsText from "./nextcmd.txt?raw";
-import { choose, token } from "./nextcmd-core.js";
+import { choose, token, editPrefix } from "./nextcmd-core.js";
 const commands = commandsText.trim().split("\n");
 const key = new URL("nextcmd-int8.onnx", document.baseURI).href;
 
@@ -105,7 +105,7 @@ export function nextCmd(term, store, send) {
   restore().catch(() => stop("Select a model"));
   term.onCursorMove(() => { if (ghost.textContent) clear(); });
   term.onResize(clear);
-  term.onScroll(clear);
+  term.onScroll(() => { if (ghost.textContent || term.buffer.active.viewportY !== term.buffer.active.baseY) clear(); });
   term.element.addEventListener("focusout", clear);
   return {
     reset,
@@ -123,9 +123,9 @@ export function nextCmd(term, store, send) {
     input(data) {
       if (prefix == null) return;
       if (data === "\r" && prefix) submitted = token(prefix);
-      if (data === "\x7f") prefix = prefix.slice(0, -1);
-      else if (/^[ -~]$/.test(data) && prefix.length < 256) prefix += data;
-      else prefix = null;
+      const next = editPrefix(prefix, data);
+      if (next === prefix) return;
+      prefix = next;
       request();
     },
     key(e) {
