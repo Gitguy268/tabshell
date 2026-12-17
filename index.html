@@ -79,6 +79,9 @@
     <progress id="ask-progress" max="1" value="0" hidden></progress>
     <details>
       <summary>Options</summary>
+      <label><input id="nextcmd" type="checkbox"> NextCmd ghost text</label>
+      <label>Install local ONNX <input id="nextcmd-file" type="file" accept=".onnx"></label>
+      <span role="status" id="nextcmd-status"></span>
       <div class="ask-options">
         <label for="ask-engine">Engine</label>
         <select id="ask-engine">
