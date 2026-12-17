@@ -42,8 +42,8 @@ export function nextCmd(term, store, send) {
     const b = term.buffer.active;
     if (b.type !== "normal" || b.baseY !== b.viewportY || !term.element.contains(document.activeElement)) return;
     const row = b.getLine(b.baseY + b.cursorY);
-    // A worker can finish before the shell echoes the prompt or the typed text.
-    if (!b.cursorX || !row?.translateToString(false, 0, b.cursorX).endsWith(prefix)) {
+    // Bundled prompts end in a space. Bash can echo them one character at a time.
+    if (!row?.translateToString(false, 0, b.cursorX).endsWith(" " + prefix)) {
       awaitingEcho = scores;
       return;
     }

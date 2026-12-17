@@ -87,7 +87,7 @@ Both modes share one terminal: [xterm.js](https://github.com/xtermjs/xterm.js) d
 
 ## NextCmd ghost text
 
-Download [nextcmd-int8.onnx](https://huggingface.co/Lucasgitguy-co/LvW-NextCmd/resolve/main/nextcmd-int8.onnx). In Ask → Options, choose it under Install local ONNX. The browser checks the release hash, caches the file if supported and runs it in a worker. Uncheck NextCmd ghost text to turn it off. Use an updated shell image with bash or zsh. The ash hook depends on prompt substitution. Existing Docker containers keep their original shell files.
+Download [nextcmd-int8.onnx](https://huggingface.co/Lucasgitguy-co/LvW-NextCmd/resolve/main/nextcmd-int8.onnx). In Ask → Options, choose it under Install local ONNX. The browser checks the release hash, caches the file if supported and runs it in a worker. Uncheck NextCmd ghost text to turn it off. Use an updated shell image with bash or zsh. The ash hook depends on prompt substitution. Custom prompts must end with a space. Existing Docker containers keep their original shell files.
 
 At a fresh prompt, Right Arrow inserts the dim suffix for editing. Escape dismisses it. Acceptance never sends Enter. The model ranks a fixed list of reviewed commands locally. Suggestions stop after unsupported edits, and existing shell suggestions take precedence. This experimental model missed its next-command improvement target.
 
