@@ -11,13 +11,13 @@ export function nextCmd(term, store, send) {
   const ghost = document.createElement("span");
   ghost.style.cssText = "position:absolute;z-index:5;pointer-events:none;opacity:.48;white-space:pre";
   screen.append(ghost);
-  let worker, ready, busy, pending, submitted, prefix, timer, seq = 0;
+  let worker, ready, busy, pending, awaitingEcho, submitted, prefix, timer, seq = 0;
   let history = [], folder, branch;
 
   function clear() {
     clearTimeout(timer);
     seq++;
-    pending = null;
+    pending = awaitingEcho = null;
     ghost.textContent = "";
   }
   function reset() {
@@ -42,7 +42,12 @@ export function nextCmd(term, store, send) {
     const b = term.buffer.active;
     if (b.type !== "normal" || b.baseY !== b.viewportY || !term.element.contains(document.activeElement)) return;
     const row = b.getLine(b.baseY + b.cursorY);
-    if (!row?.translateToString(false, 0, b.cursorX).endsWith(prefix)) return;
+    // A worker can finish before the shell echoes the prompt or the typed text.
+    if (!b.cursorX || !row?.translateToString(false, 0, b.cursorX).endsWith(prefix)) {
+      awaitingEcho = scores;
+      return;
+    }
+    awaitingEcho = null;
     const suffix = choose(commands, scores, prefix);
     if (!suffix || b.cursorX + suffix.length > term.cols || row.translateToString(true, b.cursorX).trim()) return;
     const line = screen.clientHeight / term.rows;
@@ -103,7 +108,10 @@ export function nextCmd(term, store, send) {
     } catch { status.textContent = "Could not load or cache model"; }
   };
   restore().catch(() => stop("Select a model"));
-  term.onCursorMove(() => { if (ghost.textContent) clear(); });
+  term.onCursorMove(() => {
+    if (ghost.textContent) clear();
+    else if (awaitingEcho) show(awaitingEcho);
+  });
   term.onResize(clear);
   term.onScroll(() => { if (ghost.textContent || term.buffer.active.viewportY !== term.buffer.active.baseY) clear(); });
   term.element.addEventListener("focusout", clear);
