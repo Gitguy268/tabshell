@@ -48,6 +48,9 @@ jobs:
 
       - run: npm run build
 
+      - name: Check that the VM boots to a shell
+        run: node test/boot.check.mjs
+
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
