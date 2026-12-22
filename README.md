@@ -15,9 +15,7 @@ A real Linux terminal in a browser tab. Install packages, play terminal games, t
 
 </div>
 
-<!-- live-links -->
 **Live:** [gitguy268.github.io/tabshell](https://gitguy268.github.io/tabshell/) · [tabshell.vercel.app](https://tabshell.vercel.app)
-<!-- /live-links -->
 
 ## Install with Homebrew
 
@@ -29,7 +27,6 @@ tabshell
 
 Then open <http://localhost:8686/>. The browser VM works right away; for Docker mode, start Docker and run `tabshell docker-image` once.
 
-<!-- run-steps:start -->
 ## Run it locally, step by step
 
 1. **Install [Node.js](https://nodejs.org) 20** or newer and [Docker](https://www.docker.com/products/docker-desktop/).
@@ -59,7 +56,6 @@ Then open <http://localhost:8686/>. The browser VM works right away; for Docker 
    ```
 
 5. **Open <http://localhost:8686/>** in your browser. Press `Ctrl+C` in the terminal to stop.
-<!-- run-steps:end -->
 
 ## Features
 
