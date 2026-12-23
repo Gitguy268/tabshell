@@ -107,7 +107,8 @@ button.danger:hover { border-color: var(--danger); }
 }
 #settings[hidden] { display: none; }
 #settings p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; }
-#settings input {
+#settings select { grid-column: 2 / -1; justify-self: start; }
+#settings input, #settings select {
   font: 13px ui-monospace, Menlo, monospace;
   color: var(--text);
   background: var(--bg);
@@ -155,6 +156,7 @@ dialog button.danger:hover { background: color-mix(in srgb, var(--danger) 85%, v
 @media (max-width: 600px) {
   header { padding: 8px; }
   #settings { grid-template-columns: 1fr; padding: 10px 8px; }
+  #settings select { grid-column: 1; }
   #term { padding-left: 4px; }
 }
 

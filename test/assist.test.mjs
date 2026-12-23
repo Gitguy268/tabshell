@@ -5,7 +5,7 @@ import { systems, recipe, fixTypos, quickAnswer, parseReply, dangers, parseHook,
 import { extras } from "../src/extras.js";
 import { renderExtras, renderCheat } from "../scripts/gen-shell.mjs";
 
-const { vm, docker, macos } = systems;
+const { vm, fast, docker, macos } = systems;
 const b64 = s => Buffer.from(s).toString("base64");
 
 test("distance counts a swap as one edit", () => {
@@ -15,7 +15,7 @@ test("distance counts a swap as one edit", () => {
 });
 
 test("install brew gets the right answer on each system", () => {
-  assert.ok(recipe("install brew", vm).no.includes("32-bit"));
+  for (const sys of [vm, fast]) assert.match(recipe("install brew", sys).no, /Alpine/);
   for (const sys of [docker, macos]) assert.match(recipe("install brew", sys).cmd, /Homebrew\/install\/HEAD\/install\.sh/);
   assert.match(recipe("Please instal homebrew?", macos).cmd, /Homebrew/);
   assert.match(recipe("how do i install brew", docker).cmd, /Homebrew/);
@@ -32,6 +32,10 @@ test("install recipes use each system's package manager and names", () => {
 
 test("shell and oh-my-fish recipes", () => {
   assert.equal(recipe("use zsh", vm).cmd, "exec zsh -l");
+  assert.equal(recipe("use zsh", fast).cmd, "exec tabshell-shell zsh");
+  assert.equal(recipe("install nu", fast).cmd, "exec tabshell-shell nu");
+  assert.match(recipe("install oh my fish", fast).cmd, /oh-my-fish.*\| fish$/);
+  assert.doesNotMatch(recipe("install fzf", fast).note, /already/);
   assert.equal(recipe("switch to the fish shell", docker).cmd, "exec fish -l");
   assert.equal(recipe("install oh my fish", vm).cmd, "fish");
   assert.match(recipe("install oh-my-fish", macos).cmd, /^brew install fish && curl .*oh-my-fish.*\| fish$/);

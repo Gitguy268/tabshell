@@ -61,13 +61,27 @@ Then open <http://localhost:8686/>. The browser VM works right away; for Docker 
 
 | | Browser VM | Docker |
 |---|---|---|
-| Linux | Alpine 3.24, 32-bit (i686) | Ubuntu 26.04, 64-bit |
-| Runs in | your browser, with [v86](https://github.com/copy/v86) (an x86 emulator compiled to WebAssembly) | a Docker container on your computer |
-| Needs | any modern browser | Docker Desktop or [container](https://github.com/apple/container), and `start.command` |
-| Shells | ash (default), bash, zsh, fish with [oh-my-fish](https://github.com/oh-my-fish/oh-my-fish), [nushell](https://github.com/nushell/nushell) | bash (default), zsh, fish with oh-my-fish, nushell |
+| Linux | Alpine 3.24, 64-bit (aarch64) | Ubuntu 26.04, 64-bit |
+| Runs in | your browser, with [unkernel](https://github.com/pithings/unkernel) (Linux compiled to WebAssembly) or [v86](https://github.com/copy/v86) | a Docker container on your computer |
+| Needs | Chrome or Edge 137, Firefox 153, Safari 27 or newer; older ones get v86 | Docker Desktop or [container](https://github.com/apple/container), and `start.command` |
+| Shells | ash (default), bash, zsh, fish, [nushell](https://github.com/nushell/nushell) | bash (default), zsh, fish with oh-my-fish, nushell |
 | Install packages | `apk add python3` | `sudo apt install python3`, Homebrew |
-| Preinstalled | Node.js, npm, git, [snek](https://github.com/taniarascia/snek), podman, fzf, zoxide, eza, `spf`\*, `container`\* | git, curl, build tools, podman, fzf, zoxide, eza, `spf`\*, `opencode`\*, `container`\* |
-| Kept until Reset | yes, saved in your browser (IndexedDB) | yes, the container stays until Reset |
+| Preinstalled | a small Alpine; a missing command such as `htop` installs itself | git, curl, build tools, podman, fzf, zoxide, eza, `spf`\*, `opencode`\*, `container`\* |
+| Kept until Reset | files and packages, saved in your browser | yes, the container stays until Reset |
+
+The Browser VM has two engines, under **VM settings**. Each is its own machine with its own files:
+
+| | Fast (default) | Classic |
+|---|---|---|
+| Engine | unkernel | v86 |
+| Linux | Alpine, 64-bit ARM | Alpine, 32-bit x86 |
+| First start | 1.0 s | 34 s |
+| Next start | 0.6 s | 3 s |
+| Kept after closing the tab | files and packages | the whole machine, running programs too |
+| Preinstalled | little; other shells install when you first pick them | bash, zsh, fish with [oh-my-fish](https://github.com/oh-my-fish/oh-my-fish), nushell, Node.js, npm, git, [snek](https://github.com/taniarascia/snek), podman, fzf, zoxide, eza, `spf`\*, `container`\* |
+
+Times were measured on an M4 MacBook Air in Chromium with TabShell served locally. The first visit also downloads about 10 MB
+for the fast engine. If your browser already has a saved classic VM, TabShell keeps opening that one until you switch.
 
 \* Built from the [superfile](https://github.com/yorukot/superfile), [opencode](https://github.com/anomalyco/opencode) and [container](https://github.com/apple/container) forks when they're checked out next to TabShell (`../superfile`, `../opencode`, `../container`); `scripts/build-tools.sh` skips any that are missing. `container` on Linux is the fork's podman front-end (`docs/linux.md` in the container fork): `container run --rm alpine echo hi`, `container ls -a`, `container here alpine sh`.
 
@@ -76,10 +90,10 @@ Both modes share one terminal: [xterm.js](https://github.com/xtermjs/xterm.js) d
 - **Ask** (or `Ctrl+Shift+Space`) turns plain English or a mistyped command into a command you confirm. See [below](#ask-commands-in-plain-english).
 - **Extras** lists tools from [terminals-are-sexy](https://github.com/k4m4/terminals-are-sexy) with an Install button each. The `extras` command prints the same list.
 - **Cheatsheet** shows line editing, history and file basics. The `cheat` command prints it in the terminal.
-- **Shell** picks bash, zsh, fish or nu, and remembers it. zsh comes with suggestions as you type and syntax colours; fish comes with oh-my-fish (`omf help`).
+- **Shell** picks bash, zsh, fish or nu, and remembers it. zsh comes with suggestions as you type and syntax colours. In the classic engine and Docker mode, fish comes with oh-my-fish (`omf help`).
 - **Reset** throws the machine away and starts a fresh one: files, packages, history and the screen.
 - **Clear** only clears the screen.
-- **Network** sets the relay the Browser VM uses to reach the internet.
+- **VM settings** picks the Browser VM's engine and the relay it uses to reach the internet.
 
 ## Ask: commands in plain English
 
@@ -87,11 +101,11 @@ Both modes share one terminal: [xterm.js](https://github.com/xtermjs/xterm.js) d
 
 Type what you want (`install python`, `find files bigger than 100MB`) or a command you got wrong (`gti stauts`). TabShell shows one command in an editable box, with a red warning for risky parts such as `sudo`, `rm -rf` or a script piped from the internet. **Enter** runs it, **Esc** cancels. Nothing runs on its own.
 
-In bash, zsh, fish and nu, a command the shell can't find opens the same box with a fix. ash, the Browser VM's default shell, has no hook for this; switch to one of the others in the Shell menu. You can turn this off under **Options**.
+In bash, zsh, fish and nu, a command the shell can't find opens the same box with a fix. ash, the Browser VM's default shell, doesn't: in the fast engine it installs the missing package instead. Switch to one of the others in the Shell menu. You can turn this off under **Options**.
 
 Answers come from three places, in this order:
 
-1. **Recipes** for things a small model gets wrong: `install brew` (the official installer in Docker mode; in the Browser VM, a note that Homebrew needs 64-bit Linux), oh-my-fish, oh-my-zsh, `update everything`, switching shells, and every tool in Extras, with the right package name for apk or apt.
+1. **Recipes** for things a small model gets wrong: `install brew` (the official installer in Docker mode; in the Browser VM, a note that Homebrew doesn't run on Alpine), oh-my-fish, oh-my-zsh, `update everything`, switching shells, and every tool in Extras, with the right package name for apk or apt.
 2. **Typo fixes** for command names and the subcommands of git, apt, apk, brew, npm, docker and pip.
 3. **A small language model** running in your browser with [wllama](https://github.com/ngxson/wllama). It downloads the first time it's needed, after you click **Download and ask**, and stays in the browser's cache. Your words never leave the page.
 
@@ -122,7 +136,7 @@ To score other models: `node scripts/assist-eval.mjs model-a.gguf model-b.gguf` 
 
 **On a Mac:** download or clone this repository and double-click **`start.command`**. It:
 
-- starts Docker Desktop;
+- starts Docker Desktop, if you have it;
 - builds what's missing (the first run takes a few minutes);
 - serves TabShell on <http://localhost:8686>;
 - opens it in your browser.
@@ -131,27 +145,27 @@ Close the Terminal window to stop it. If macOS says it can't open `start.command
 
 Opening `index.html` directly doesn't work. Browsers won't run the app from a `file://` address.
 
-**Anywhere else**, with Node.js 20+ and Docker:
+**Anywhere else**, with Node.js 20+, and Docker for the classic engine and Docker mode:
 
 ```sh
 npm ci
 ./scripts/build-tools.sh                # optional: spf, opencode, container from ../ checkouts
-npm run image                           # Alpine VM image → public/alpine/
-docker build -t tabshell-ubuntu -f docker/Dockerfile .  # Ubuntu image for Docker mode
+npm run image                           # optional: the classic engine's Alpine → public/alpine/
+docker build -t tabshell-ubuntu -f docker/Dockerfile .  # optional: Ubuntu for Docker mode
 npm run build
 npm start                               # http://localhost:8686
 ```
 
-Without Docker running, only Browser VM mode works. The Alpine image is built with Docker, so that first step needs it once, or a copy of `public/alpine/` from a build.
+Without Docker you get the Browser VM with the fast engine. `npm run build` downloads its 4 MB Alpine image and checks its sha256.
 
 ## Using it
 
-**Browser VM.** It boots in about 30 seconds the first time. After that it restores where you left off.
+**Browser VM.** It starts in about a second, with the files and packages you left.
 
 ```sh
 apk add python3        # about 30 s through the default relay
 python3
-snek                   # arrow keys to steer, Esc or q to quit
+snek                   # classic engine only; arrow keys to steer, Esc or q to quit
 ```
 
 **Docker** mode is Ubuntu, logged in as `dev` with passwordless `sudo`:
@@ -170,13 +184,25 @@ Switching modes keeps both machines. Each one is only wiped by its own Reset.
 
 ```
 browser: xterm.js + WebGL renderer
- ├─ Browser VM: v86 (WebAssembly) ─ Alpine on a 9p filesystem ─ virtio console
- │                  └─ network: Wisp relay over a WebSocket
+ ├─ Browser VM, fast:    unkernel in a worker ─ Alpine under an ext4 overlay ─ pty over vsock
+ ├─ Browser VM, classic: v86 (WebAssembly) ─ Alpine on a 9p filesystem ─ virtio console
+ │                  └─ both reach the network through a Wisp relay over a WebSocket
  └─ Docker:     server.mjs (127.0.0.1:8686) ─ WebSocket proxy ─ ttyd ─ bash in Ubuntu (Docker or apple/container)
 ```
 
 <details>
-<summary><b>Browser VM details</b></summary>
+<summary><b>Browser VM details: fast engine</b></summary>
+
+- **Kernel.** unkernel is Linux 7 compiled to WebAssembly. Only the programs are emulated (64-bit ARM), so system calls and starting programs are quick. It runs in a worker, apart from the page.
+- **Image.** `scripts/fetch-unkernel.mjs` downloads unkernel's own Alpine image. `src/guest.js` adds TabShell's shell files to it at the first start, and again when a new version changes them.
+- **Saving.** Changes go to an ext4 disk in the browser's origin private file system. TabShell syncs it when the tab is hidden; Linux itself writes every few seconds. One tab owns the disk, and a second tab gets a fresh VM and says so.
+- **CPU cores.** The VM uses up to 4 with `server.mjs`, which sends the isolation headers this needs. GitHub Pages can't send them, so the hosted page uses one.
+- **Reset.** Stops the VM and deletes the disk.
+
+</details>
+
+<details>
+<summary><b>Browser VM details: classic engine</b></summary>
 
 - **Image.** `scripts/build-image.sh` builds an i386 Alpine container from `image/Dockerfile` and exports its filesystem. v86's `fs2json.py` and `copy-to-sha256.py` then turn it into `public/alpine/`: a JSON index plus one zstd-compressed file per file. The VM downloads files only when it reads them.
 - **Boot.** The kernel and initramfs are read from that filesystem. The kernel uses `hvc0` (virtio console) as its console, and getty logs in as root there.
@@ -221,7 +247,7 @@ browser: xterm.js + WebGL renderer
 <details>
 <summary><b>The terminal projects this was built from</b></summary>
 
-- **Used directly:** [xterm.js](https://github.com/xtermjs/xterm.js), [v86](https://github.com/copy/v86) and [ttyd](https://github.com/tsl0922/ttyd), the last inside the container.
+- **Used directly:** [xterm.js](https://github.com/xtermjs/xterm.js), [unkernel](https://github.com/pithings/unkernel), [v86](https://github.com/copy/v86) and [ttyd](https://github.com/tsl0922/ttyd), the last inside the container.
 - **Considered but not used:**
   - [node-pty](https://github.com/microsoft/node-pty): ttyd already provides the PTY, so no native module is needed.
   - [Hyper](https://github.com/vercel/hyper), [Rio](https://github.com/raphamorim/rio) and [Termux](https://github.com/termux/termux-app): desktop and Android apps.
@@ -231,16 +257,17 @@ browser: xterm.js + WebGL renderer
 
 ## Limits
 
-- **No Homebrew in Browser VM.** v86 emulates a 32-bit PC, and Homebrew only supports 64-bit Linux. Use Docker mode for Homebrew.
-- **Browser VM speed.** It's an emulator: plain shell work is fine, while compiling or installing large packages is slow.
-- **Containers in the Browser VM.** Images live in the VM's 512 MB of memory and share its network, so small images like `alpine` work and big ones don't fit.
-- **Relay.** The Browser VM's internet traffic goes through a third-party relay unless you run your own. See **Network** in the app.
+- **No Homebrew in Browser VM.** Homebrew doesn't run on Alpine. Use Docker mode for it.
+- **The fast engine is young.** unkernel is at version 0.3. The classic engine stays as the way back.
+- **Browser VM speed.** Programs are emulated: plain shell work is fine, while compiling or installing large packages is slow.
+- **Containers in the classic Browser VM.** Images live in the VM's 512 MB of memory and share its network, so small images like `alpine` work and big ones don't fit.
+- **Relay.** The Browser VM's internet traffic goes through a third-party relay unless you run your own. See **VM settings** in the app.
 - **Docker mode is local.** It isn't available on the hosted page, only through `start.command` or `npm start`.
 - **Shells after a reload.** Reloading in Docker mode starts a new shell. Files and packages stay, but programs running in the old shell are stopped.
 - **The assistant** is a 0.5B model. It can be wrong, which is why every answer waits for you. It needs about 600 MB of browser storage and memory while loaded.
 - **Shell switching** types `exec zsh -l` (or bash, fish) into the terminal, so it replaces whatever shell is at the prompt.
-- **Image updates.** When a new version of TabShell ships a changed Linux image, a VM saved on the old image can't be restored and you get a fresh one. `start.command` notices changed image sources and rebuilds both images. Your Docker-mode container keeps running the old image until you press **Reset** in Docker mode. With Homebrew, run `tabshell docker-image` again after upgrading.
-- **Browser storage.** A saved Browser VM is about 150 MB with Python installed, and grows with what you add. Clearing the site's data in your browser has the same effect as Reset.
+- **Image updates.** When a new version of TabShell ships a changed classic image, a VM saved on the old image can't be restored and you get a fresh one. `start.command` notices changed image sources and rebuilds both images. Your Docker-mode container keeps running the old image until you press **Reset** in Docker mode. With Homebrew, run `tabshell docker-image` again after upgrading.
+- **Browser storage.** A saved classic VM is about 150 MB with Python installed, and grows with what you add. Clearing the site's data in your browser has the same effect as Reset.
 
 ## Contributing
 

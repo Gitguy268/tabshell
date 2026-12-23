@@ -1,32 +1,14 @@
-// Browser VM backend: Alpine Linux (i386) in v86, wired to xterm.js through the virtio console.
+// Browser VM backend "Classic": Alpine Linux (i386) in v86, wired to xterm.js through the virtio console.
 import { V86 } from "v86";
 import wasmUrl from "v86/build/v86.wasm?url";
+import { DEFAULT_RELAY, loadState, storeState, clearState } from "./state.js";
 
-export const DEFAULT_RELAY = "wisps://wisp.mercurywork.shop/v86/";
 const BASE = import.meta.env.BASE_URL;
-const DB = "tabshell";
-const KEY = "vm-state";
 const SAVE_WHEN_QUIET_MS = 5_000;
 const SAVE_EVERY_MS = 60_000; // for nonstop output, such as a game
 const RUNNING = "Alpine Linux · 32-bit · in your browser";
 
-const idb = (mode, fn) => new Promise((resolve, reject) => {
-  const open = indexedDB.open(DB, 1);
-  open.onupgradeneeded = () => open.result.createObjectStore("state");
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    const tx = open.result.transaction("state", mode);
-    const req = fn(tx.objectStore("state"));
-    tx.oncomplete = () => { open.result.close(); resolve(req.result); };
-    tx.onerror = tx.onabort = () => { open.result.close(); reject(tx.error); };
-  };
-});
-// A state from an older image would point at files that no longer exist, so it's only used on the same image.
-const loadState = () => idb("readonly", s => s.get(KEY)).catch(() => undefined);
-const storeState = buf => idb("readwrite", s => s.put({ image: __IMAGE_ID__, buf }, KEY));
-const clearState = () => idb("readwrite", s => s.delete(KEY));
-
-export function startVm(term, { relay, onStatus }) {
+export function startVm(term, { relay, onStatus, note }) {
   let emulator, dirty = false, saving = null, stopped = false, timer, quiet, input = new Uint8Array(0), flushing = false;
   // Only one tab saves the VM: two would each keep overwriting the other's work. The lock is released on stop or reset.
   // A tab that starts second waits in line and takes over saving when the first one closes.
@@ -83,6 +65,7 @@ export function startVm(term, { relay, onStatus }) {
   const onHidden = () => document.visibilityState === "hidden" && save();
 
   async function boot() {
+    if (__IMAGE_ID__ === "none") throw new Error("this copy was built without the classic image. Start Docker, run scripts/build-image.sh and build again.");
     await ownership;
     if (stopped) return;
     const stored = await loadState();
@@ -108,7 +91,7 @@ export function startVm(term, { relay, onStatus }) {
       autostart: true,
     });
 
-    const running = () => owner ? RUNNING : "TabShell is open in another tab, which keeps the saved VM. Changes in this tab are not saved.";
+    const running = () => owner ? RUNNING + (note ? " · " + note : "") : "TabShell is open in another tab, which keeps the saved VM. Changes in this tab are not saved.";
     let ready = false;
     emulator.add_listener("virtio-console0-output-bytes", bytes => {
       touch();
