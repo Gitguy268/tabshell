@@ -7,3 +7,7 @@ if [ -z "$TABSHELL_READY" ] && [ -t 1 ]; then
 fi
 # Login bash doesn't read the bashrc files, so it gets the command-not-found hook here.
 [ -n "$BASH_VERSION" ] && . /etc/tabshell/hook.sh
+if [ -z "$BASH_VERSION" ] && [ -z "$ZSH_VERSION" ] && [ -t 1 ]; then
+  . /etc/tabshell/hook.sh
+  PS1='$(__tabshell_prompt)'"$PS1"
+fi
