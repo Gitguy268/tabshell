@@ -1,3 +1,4 @@
+import { nextCmd } from "./nextcmd.js";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
@@ -125,6 +126,7 @@ async function pickEngine() {
   return problem ? "classic" : "fast";
 }
 const systemId = () => (mode === "vm" && engine === "fast" ? "fast" : mode);
+const ghost = nextCmd(term, store, data => backend?.send(data));
 const onStatus = text => { status.textContent = text; };
 
 // Shells. The images keep ash (Browser VM) or bash (Docker) as the login shell. The first login shell of a
@@ -135,6 +137,7 @@ let shellChoice = SHELLS.includes(store.get("shell")) ? store.get("shell") : "de
 let currentShell = null;
 const wantedShell = () => (shellChoice === "default" ? (mode === "vm" ? "sh" : "bash") : shellChoice);
 function startShell(name) {
+  ghost.reset();
   currentShell = name;
   backend?.send(systemId() === "fast" ? `\x15exec tabshell-shell ${name}\r` : `\x15exec ${name} -l\r`);
 }
@@ -148,7 +151,7 @@ $("#shell").addEventListener("change", e => {
 
 const assist = createAssist({
   store,
-  run: cmd => { backend?.send(`\x15${cmd}\r`); },
+  run: cmd => { ghost.reset(); backend?.send(`\x15${cmd}\r`); },
   context: () => ({ mode: systemId(), shell: currentShell ?? wantedShell() }),
   focusTerminal: () => term.focus(),
   refit: () => requestAnimationFrame(refit),
@@ -156,6 +159,7 @@ const assist = createAssist({
 window.tabshell.assist = assist;
 
 term.parser.registerOscHandler(7777, data => {
+  if (data.startsWith("next;")) { ghost.prompt(data.slice(5)); return true; }
   if (data.startsWith("ready;")) {
     currentShell = data.slice(6);
     if (wantedShell() !== currentShell) startShell(wantedShell());
@@ -169,6 +173,7 @@ term.parser.registerOscHandler(7777, data => {
 // Ctrl+Shift+Space opens Ask from the terminal too; xterm.js would otherwise send it to the shell.
 const isAskKey = e => e.type === "keydown" && e.ctrlKey && e.shiftKey && e.code === "Space";
 term.attachCustomKeyEventHandler(e => {
+  if (ghost.key(e)) return false;
   if (!isAskKey(e)) return true;
   e.preventDefault();
   assist.toggle();
@@ -215,13 +220,13 @@ $("#cheat-list").replaceChildren(...cheatsheet.map(([title, rows]) => el("div", 
   el("h3", { textContent: title }),
   el("dl", {}, ...rows.flatMap(([keys, what]) => [el("dt", {}, el("kbd", { textContent: keys })), el("dd", { textContent: what })])))));
 
-term.onData(data => backend?.send(data));
+term.onData(data => { ghost.input(data); backend?.send(data); });
 // Binary data (old-style mouse reports) is one byte per character, not UTF-8.
 term.onBinary(data => backend?.send(Uint8Array.from(data, c => c.charCodeAt(0) & 0xff)));
 term.onResize(() => backend?.resize());
 
 async function start() {
-  term.reset();
+  ghost.reset(); term.reset();
   currentShell = null;
   for (const b of document.querySelectorAll(".modes button")) b.setAttribute("aria-checked", b.dataset.mode === mode);
   $("#settings-btn").hidden = mode !== "vm";
@@ -290,7 +295,7 @@ dialog.addEventListener("close", () => {
   exclusive(async () => {
     const old = backend;
     backend = null;
-    term.reset();
+    ghost.reset(); term.reset();
     onStatus("Resetting…");
     let failure = null;
     try { await old?.reset(); } catch (err) { failure = err; }
