@@ -29,7 +29,7 @@ if [ ! -f public/alpine/fs.json ] || [ "$(cat public/alpine/.source 2>/dev/null)
     [ -f public/alpine/fs.json ] && echo "TabShell's Linux image changed; rebuilding it (a few minutes)..."
     ./scripts/build-image.sh && echo "$VM_SRC" > public/alpine/.source || exit 1
   elif [ ! -f public/alpine/fs.json ]; then
-    echo "Building the Browser VM image needs Docker the first time. Install Docker Desktop and run this again."; read -rp "Press Enter to close."; exit 1
+    echo "Docker isn't running, so the classic Browser VM isn't built. The fast one doesn't need it."
   fi
 fi
 if docker_up && [ "$(docker image inspect -f '{{index .Config.Labels "tabshell.source"}}' tabshell-ubuntu 2>/dev/null)" != "$UBUNTU_SRC" ]; then

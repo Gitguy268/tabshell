@@ -4,6 +4,8 @@ import { extras } from "./extras.js";
 
 export const systems = {
   vm: { id: "vm", manager: "apk", os: "Alpine Linux 3.24, 32-bit x86 (musl), running in a browser VM", user: "root, so no sudo" },
+  // The Browser VM on unkernel. `bare`: other shells and tools are installed when first used.
+  fast: { id: "vm", manager: "apk", os: "Alpine Linux 3.24, 64-bit ARM (aarch64, musl), running in a browser VM", user: "root, so no sudo", bare: true },
   docker: { id: "docker", manager: "apt", os: "Ubuntu 26.04, 64-bit, in a Docker container", user: "dev, with passwordless sudo" },
   macos: { id: "macos", manager: "brew", os: "macOS", user: "a normal user; Homebrew may or may not be installed" },
 };
@@ -70,15 +72,17 @@ export function recipe(text, sys) {
   const install = s.match(/^(?:install|get|add|setup|set up)\s+(.+)$/);
   const what = install?.[1].replace(/^(the|a)\s+/, "");
   if (what && /^(home ?brew|brew)$/.test(what)) {
-    if (sys.id === "vm") return { no: "Homebrew needs 64-bit Linux, and this VM is 32-bit Alpine. Use apk here (apk add <name>), or switch to Docker mode, where brew works." };
+    if (sys.id === "vm") return { no: "Homebrew doesn't run on Alpine. Use apk here (apk add <name>), or switch to Docker mode, where brew works." };
     return { cmd: BREW_INSTALL, note: sys.id === "docker" ? "Homebrew's official installer. It installs to /home/linuxbrew; follow the lines it prints at the end to add brew to your PATH." : "Homebrew's official installer." };
   }
   if (what && /^(oh my fish|oh-my-fish|omf)$/.test(what)) {
+    if (sys.bare) return { cmd: extras.find(e => e.name === "oh-my-fish").script, note: "oh-my-fish's installer. It needs fish: pick it in the Shell menu first." };
     if (sys.id !== "macos") return { cmd: "fish", note: "oh-my-fish is already installed. Start fish, then type omf help." };
     return { cmd: `brew install fish && ${extras.find(e => e.name === "oh-my-fish").script}`, note: "Installs fish, then oh-my-fish's installer." };
   }
   if (what && /^(oh my zsh|oh-my-zsh|ohmyzsh)$/.test(what)) return { cmd: extras.find(e => e.name === "oh-my-zsh").script, note: "The oh-my-zsh installer. It needs zsh, git and curl." };
   if (what && /^fisher$/.test(what)) return { cmd: extras.find(e => e.name === "Fisher").script, note: "Installs Fisher inside fish." };
+  if (what && /^(zsh|fish|bash|nu)$/.test(what) && sys.bare) return { cmd: `exec tabshell-shell ${what}`, note: `Installs ${what} if needed and starts it now; the Shell menu makes it the default.` };
   if (what && /^(zsh|fish|bash|nu)$/.test(what) && sys.id !== "macos") return { cmd: `exec ${what} -l`, note: `${what} is already installed. This starts it now; the Shell menu makes it the default.` };
   if (what && /^[\w.+-]+$/.test(what)) {
     const e = extraByWord(what);
@@ -86,7 +90,7 @@ export function recipe(text, sys) {
       const pkg = e[sys.manager];
       if (e.script) return { cmd: e.script, note: `Needs ${e.needs}.` };
       if (!pkg) return { no: `${e.name} isn't packaged for ${sys.manager === "apk" ? "Alpine" : sys.manager}.${sys.id === "vm" ? " Docker mode has it." : ""}` };
-      return { cmd: installCommand(sys, pkg), note: e.preinstalled && sys.id !== "macos" ? `${e.name} is already installed.` : e.what };
+      return { cmd: installCommand(sys, pkg), note: e.preinstalled && sys.id !== "macos" && !sys.bare ? `${e.name} is already installed.` : e.what };
     }
   }
   if (/^(update|upgrade)(\s+(the\s+)?(everything|system|packages))?$/.test(s) || /^(update|upgrade) (and|&) (update|upgrade)/.test(s)) {
@@ -95,7 +99,10 @@ export function recipe(text, sys) {
     return { cmd: "brew update && brew upgrade" };
   }
   const sw = s.match(/^(?:switch|change|use|start|open)(?:\s+(?:to|the|a))*\s+(zsh|fish|bash|nu|nushell)(?:\s+shell)?$/);
-  if (sw) return { cmd: `exec ${sw[1] === "nushell" ? "nu" : sw[1]} -l` };
+  if (sw) {
+    const shell = sw[1] === "nushell" ? "nu" : sw[1];
+    return { cmd: sys.bare ? `exec tabshell-shell ${shell}` : `exec ${shell} -l` };
+  }
   return null;
 }
 

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Starts the shell picked in the page's Shell menu, and installs it the first time.
+case $1 in
+  sh) exec sh -l ;;
+  bash) pkgs="bash" rc=/etc/bash/bashrc line='. /etc/tabshell/hook.sh' ;;
+  zsh) pkgs="zsh zsh-autosuggestions zsh-syntax-highlighting zoxide" rc=/etc/zsh/zshrc line='. /etc/tabshell/zshrc.zsh' ;;
+  fish) pkgs="fish zoxide" ;;
+  nu) pkgs="nushell" ;;
+  *) echo "usage: tabshell-shell sh|bash|zsh|fish|nu" >&2; exit 2 ;;
+esac
+if ! command -v "$1" >/dev/null; then
+  echo "Installing $1, the first time only…"
+  apk add -q $pkgs || { echo "Couldn't install $1. Is the network relay reachable?" >&2; exec sh -l; }
+fi
+[ -z "$rc" ] || grep -qxF "$line" "$rc" || echo "$line" >> "$rc"
+# Without a .zshrc, zsh starts its setup wizard.
+[ "$1" != zsh ] || [ -e ~/.zshrc ] || echo '# Settings for zsh live in /etc/tabshell/zshrc.zsh.' > ~/.zshrc
+exec "$1" -l

@@ -170,7 +170,9 @@ export const server = createServer(async (req, res) => {
     if (!path.startsWith(ROOT)) return json(res, 403, { error: "bad path" });
     const body = await readFile(path).catch(() => null);
     if (!body) return json(res, 404, { error: "not found" });
-    res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
+    // Isolation lets the Browser VM and the Ask model use several CPU cores.
+    res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream",
+      "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" });
     res.end(req.method === "HEAD" ? undefined : body);
   } catch (err) {
     json(res, 500, { error: err.message });

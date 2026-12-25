@@ -2,7 +2,7 @@ import { nextCmd } from "./nextcmd.js";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
-import { startVm, DEFAULT_RELAY } from "./vm.js";
+import { DEFAULT_RELAY, hasState } from "./state.js";
 import { startDocker, dockerAvailable } from "./docker.js";
 import { themes } from "./themes.js";
 import { createAssist } from "./assist.js";
@@ -110,6 +110,22 @@ new ResizeObserver(refit).observe($("#term"));
 
 let mode = store.get("mode") === "docker" ? "docker" : "vm";
 let backend = null;
+// The Browser VM's engine. "fast" is unkernel, "classic" is v86; each loads only when it's used.
+// Without a choice it's fast, except when this browser can't run it or still has a saved classic VM.
+let engine = null, whyClassic = "";
+const loadFast = () => import("./unkernel.js");
+async function pickEngine() {
+  const chosen = store.get("engine");
+  if (chosen === "fast" || chosen === "classic") return chosen;
+  if (await hasState()) { whyClassic = "your saved classic VM; a faster engine is under VM settings"; return "classic"; }
+  const problem = await loadFast().then(m => m.unsupported(), err => err.message);
+  if (problem) {
+    whyClassic = "this browser can't run the faster engine";
+    console.warn("TabShell: the fast engine is unavailable:", problem);
+  }
+  return problem ? "classic" : "fast";
+}
+const systemId = () => (mode === "vm" && engine === "fast" ? "fast" : mode);
 const ghost = nextCmd(term, store, data => backend?.send(data));
 const onStatus = text => { status.textContent = text; };
 
@@ -123,7 +139,7 @@ const wantedShell = () => (shellChoice === "default" ? (mode === "vm" ? "sh" : "
 function startShell(name) {
   ghost.reset();
   currentShell = name;
-  backend?.send(`\x15exec ${name} -l\r`);
+  backend?.send(systemId() === "fast" ? `\x15exec tabshell-shell ${name}\r` : `\x15exec ${name} -l\r`);
 }
 $("#shell").value = shellChoice;
 $("#shell").addEventListener("change", e => {
@@ -136,7 +152,7 @@ $("#shell").addEventListener("change", e => {
 const assist = createAssist({
   store,
   run: cmd => { ghost.reset(); backend?.send(`\x15${cmd}\r`); },
-  context: () => ({ mode, shell: currentShell ?? wantedShell() }),
+  context: () => ({ mode: systemId(), shell: currentShell ?? wantedShell() }),
   focusTerminal: () => term.focus(),
   refit: () => requestAnimationFrame(refit),
 });
@@ -182,15 +198,16 @@ for (const d of Object.values(drawers)) d.addEventListener("keydown", e => { if 
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 function renderExtras() {
-  const sys = systems[mode];
+  const sys = systems[systemId()];
   const groups = new Map();
   for (const e of extras) groups.set(e.group, [...(groups.get(e.group) ?? []), e]);
   $("#extras-list").replaceChildren(...[...groups].map(([group, items]) => el("div", { className: "extras-group" },
     el("h3", { textContent: group }),
     ...items.map(e => {
       const cmd = e.script ?? (e[sys.manager] ? installCommand(sys, e[sys.manager]) : null);
-      const button = el("button", { type: "button", textContent: e.preinstalled ? "Installed" : cmd ? "Install" : "Not here", disabled: !cmd || e.preinstalled });
-      if (e.preinstalled) button.title = "Already in this image";
+      const installed = e.preinstalled && !sys.bare;
+      const button = el("button", { type: "button", textContent: installed ? "Installed" : cmd ? "Install" : "Not here", disabled: !cmd || installed });
+      if (installed) button.title = "Already in this image";
       else if (!cmd) button.title = `Not packaged for ${mode === "vm" ? "Alpine" : "Ubuntu"}`;
       button.addEventListener("click", () => { toggleDrawer("extras", false); assist.confirm(cmd, e.needs ? `${e.what} Needs ${e.needs}.` : e.what); });
       return el("div", { className: "extra" },
@@ -208,14 +225,23 @@ term.onData(data => { ghost.input(data); backend?.send(data); });
 term.onBinary(data => backend?.send(Uint8Array.from(data, c => c.charCodeAt(0) & 0xff)));
 term.onResize(() => backend?.resize());
 
-function start() {
+async function start() {
   ghost.reset(); term.reset();
   currentShell = null;
   for (const b of document.querySelectorAll(".modes button")) b.setAttribute("aria-checked", b.dataset.mode === mode);
   $("#settings-btn").hidden = mode !== "vm";
   if (mode !== "vm") toggleSettings(false);
-  backend = mode === "vm" ? startVm(term, { relay: store.get("relay"), onStatus }) : startDocker(term, { onStatus });
   term.focus();
+  if (mode === "docker") { backend = startDocker(term, { onStatus }); return; }
+  onStatus("Loading…");
+  try {
+    engine ??= await pickEngine();
+    $("#engine").value = engine;
+    const { startVm } = await (engine === "fast" ? loadFast() : import("./vm.js"));
+    backend = startVm(term, { relay: store.get("relay"), onStatus, note: whyClassic });
+  } catch (err) {
+    onStatus("Couldn't load the VM: " + err.message);
+  }
 }
 
 // One switch, reset or restart at a time: overlapping ones would leave two machines writing to the terminal.
@@ -250,7 +276,7 @@ const switchTo = next => exclusive(async () => {
   await stopBackend("Saving…");
   mode = next;
   store.set("mode", mode);
-  start();
+  await start();
 });
 
 for (const b of document.querySelectorAll(".modes button")) b.addEventListener("click", () => switchTo(b.dataset.mode));
@@ -260,7 +286,7 @@ $("#clear").addEventListener("click", () => { term.clear(); term.focus(); });
 const dialog = $("#confirm");
 $("#reset").addEventListener("click", () => {
   if (busy) return;
-  $("#confirm-name").textContent = mode === "vm" ? "the Browser VM" : "the Docker container";
+  $("#confirm-name").textContent = mode === "vm" ? `the Browser VM (${engine === "fast" ? "fast" : "classic"} engine)` : "the Docker container";
   dialog.returnValue = "";
   dialog.showModal();
 });
@@ -274,7 +300,7 @@ dialog.addEventListener("close", () => {
     let failure = null;
     try { await old?.reset(); } catch (err) { failure = err; }
     // Start again either way, so a failed reset doesn't leave a dead terminal.
-    start();
+    await start();
     if (failure) {
       onStatus("Reset failed: " + failure.message);
       term.write(`\x1b[2m[Reset failed: ${failure.message}. This is the machine as it was.]\x1b[0m\r\n`);
@@ -297,13 +323,18 @@ settings.addEventListener("submit", e => {
   if (value && !/^(wss?|wisps?):\/\/[^/\s]/.test(value)) return onStatus("The relay address must start with ws://, wss://, wisp:// or wisps://");
   exclusive(async () => {
     store.set("relay", value || null);
+    if ($("#engine").value !== engine) {
+      engine = $("#engine").value;
+      whyClassic = "";
+      store.set("engine", engine);
+    }
     toggleSettings(false);
     await stopBackend("Saving…");
-    start();
+    await start();
   });
 });
 
 // The page only knows Docker is possible when start.command serves it.
 dockerAvailable().then(s => { if (!s) $('[data-mode="docker"]').title += " (only when run locally with start.command)"; });
-if (mode === "docker") exclusive(async () => { if (!(await dockerAvailable())?.image) { mode = "vm"; store.set("mode", "vm"); } start(); });
-else start();
+if (mode === "docker") exclusive(async () => { if (!(await dockerAvailable())?.image) { mode = "vm"; store.set("mode", "vm"); } await start(); });
+else exclusive(start);

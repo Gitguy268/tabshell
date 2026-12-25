@@ -47,6 +47,12 @@ Bundled in the web app
   MIT License. https://github.com/ngxson/wllama. Loaded only when the assistant needs its model.
 - v86 (libv86.mjs, v86.wasm), Copyright (c) 2012, The v86 contributors.
   BSD 2-Clause License. https://github.com/copy/v86
+- unkernel 0.3.0-261211-8c60aa6 (Browser VM, fast engine), by Pooya Parsa. Its JavaScript SDK is under the MIT
+  License. unkernel.wasm is a separate, unchanged file: the Linux kernel with a small base system, GNU GPL v2.
+  Source: https://github.com/pithings/unkernel/tree/v0.3.0-261211-8c60aa6
+  Its THIRD-PARTY.md lists the rest, such as virglrenderer (MIT): https://github.com/pithings/unkernel
+- unkernel's Alpine image (public/unkernel/alpine.erofs), downloaded unchanged from the same release at build time:
+  Alpine Linux 3.24 packages, each under its own licence. Sources as for the Browser VM image below.
 - SeaBIOS (public/bios/seabios.bin, vgabios.bin), from the v86 repository.
   GNU LGPL v3, see public/bios/COPYING.LESSER. Source: https://www.seabios.org
 - xterm.js (@xterm/xterm, @xterm/addon-fit, @xterm/addon-webgl),
